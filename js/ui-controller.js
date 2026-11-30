@@ -21,7 +21,7 @@ const UIController=(()=>{
  function classifyAll(){R.changes.forEach(c=>Object.assign(c,CompatibilityEngine.classify(c,S.mode)));R.by=new Map();R.changes.forEach(c=>(R.by.get(c.node)||R.by.set(c.node,[]).get(c.node)).push(c))}
  function compare(quiet){const b=validateSide('b'),c=validateSide('c');
   if(b.err||c.err||[b,c].some(p=>p.issues&&p.issues.some(i=>i.l==='error'))){R=null;status('Fix input errors before comparing');render();return}
-  const A=SchemaNormalizer.normalize(b.doc),B=SchemaNormalizer.normalize(c.doc),d=DiffEngine.diff(A,B);R={bd:b.doc,cd:c.doc,A,B,...d};classifyAll();
+  const A=SchemaNormalizer.normalize(b.doc),B=SchemaNormalizer.normalize(c.doc),d=DiffEngine.diff(A,B);R={bd:b.doc,cd:c.doc,A,B,...d};classifyAll();R.refs=DiffEngine.refImpact(A,B,b.doc,c.doc,R.changes);
   const keys=new Set(R.changes.map(x=>x.key));for(const k of Object.keys(S.dec))if(!keys.has(k))delete S.dec[k];
   if(!quiet)sel=null;persist();render()}
  const stats=()=>({t:R.changes.length,b:R.changes.filter(c=>c.severity==='breaking').length,w:R.changes.filter(c=>c.severity==='warning').length,a:R.changes.filter(c=>c.severity==='additive').length});
@@ -45,13 +45,13 @@ const UIController=(()=>{
    const D=[],A=[];while(i<ops.length&&ops[i].t!=='='){(ops[i].t==='-'?D:A).push(ops[i].l);i++}
    for(let k=0;k<Math.max(D.length,A.length);k++)w.append(el('div',{class:'ln'+(D[k]!==undefined?' del':'')},D[k]??''),el('div',{class:'ln'+(A[k]!==undefined?' add':'')},A[k]??''))}return w}
  function tree(ptr,dep){const x=R.A.get(ptr),y=R.B.get(ptr),n=y||x,own=R.by.get(ptr)||[],q=S.q.trim().toLowerCase();
-  const kids=[...new Set([...(x?x.children:[]),...(y?y.children:[])])];const kr=kids.flatMap(k=>tree(k,dep+1)),sub=collapsed.has(ptr)?[]:kr,visKids=kr.length>0;
+  const kids=[...new Set([...(x?x.children:[]),...(y?y.children:[])])];const imp=R.refs.get(ptr)||[],kr=kids.flatMap(k=>tree(k,dep+1)),sub=collapsed.has(ptr)?[]:kr,visKids=kr.length>0;
   const st=!x?'added':!y?'removed':own.length?'modified':'unchanged',text=(n.name+ptr).toLowerCase().includes(q);
-  const vis=own.some(pass)||visKids||(!own.length&&S.filter==='all'&&(!q||text));if(!vis)return[];
-  const worst=['breaking','warning','additive'].find(s=>own.some(c=>c.severity===s));
+  const vis=own.some(pass)||imp.some(pass)||visKids||(!own.length&&S.filter==='all'&&(!q||text));if(!vis)return[];
+  const sevOf=l=>['breaking','warning','additive'].find(s=>l.some(c=>c.severity===s)),worst=sevOf(own),iw=sevOf(imp);
   const row=el('div',{class:'row st-'+st+(sel===ptr?' sel':''),style:`padding-left:${dep*16+4}px`,onclick:()=>{sel=ptr;render()}},
    el('span',{onclick:e=>{e.stopPropagation();collapsed.has(ptr)?collapsed.delete(ptr):collapsed.add(ptr);render()},style:'width:12px'},kids.length?(collapsed.has(ptr)?'▸':'▾'):'·'),
-   el('span',{},n.name),el('small',{},n.types.join('|')||(n.role!=='root'?n.role:'')),el('span',{class:'b',style:'background:var(--cd)'},st.toUpperCase()),worst?el('span',{class:'b sv-'+worst},own.length):'');
+   el('span',{},n.name),el('small',{},n.types.join('|')||(n.role!=='root'?n.role:'')),el('span',{class:'b',style:'background:var(--cd)'},st.toUpperCase()),worst?el('span',{class:'b sv-'+worst},own.length):'',iw?el('span',{class:'b sv-'+iw,title:'Changes inherited through $ref'},'↪ '+imp.length):'');
   return[row,...sub]}
  function renderResults(){const p=$('#results');p.replaceChildren();
   if(!R){p.append(el('p',{class:'mu'},'Load two JSON Schemas (or a preset) and press “Compare schemas”.'));return}
@@ -63,7 +63,11 @@ const UIController=(()=>{
   if(sel===null)right.append(el('span',{class:'mu'},'Select a node in the tree to inspect its changes and compare definitions.'));
   else{right.append(el('div',{class:'bar'},el('b',{},'Inspector'),el('code',{},sel||'/'),el('span',{class:'sp'}),el('button',{onclick:()=>{S.uni=!S.uni;persist();render()}},S.uni?'Side-by-side':'Unified diff')));
    (R.by.get(sel)||[]).forEach(c=>right.append(card(c)));if(!(R.by.get(sel)||[]).length)right.append(el('p',{class:'mu'},'No changes on this node itself.'));
-   if(!S.uni)right.append(el('div',{class:'sbs'},el('b',{},'Baseline'),el('b',{},'Candidate')));right.append(diffView(getP(R.bd,sel),getP(R.cd,sel)))}
+   const imp=R.refs.get(sel)||[],hdr=()=>{if(!S.uni)right.append(el('div',{class:'sbs'},el('b',{},'Baseline'),el('b',{},'Candidate')))};
+   if(imp.length){right.append(el('p',{},el('b',{},'Inherited through $ref'),' ',el('small',{},'These changes live in the referenced definition; deciding here decides there.')));imp.forEach(c=>right.append(card(c)))}
+   hdr();right.append(diffView(getP(R.bd,sel),getP(R.cd,sel)));
+   const tb=refPtr(R.bd,(R.A.get(sel)||{kw:{}}).kw.$ref),tc=refPtr(R.cd,(R.B.get(sel)||{kw:{}}).kw.$ref);
+   if(tb!==null||tc!==null){right.append(el('p',{},el('b',{},'Resolved definition'),' ',el('code',{},(tb??'(none)')+'  →  '+(tc??'(none)'))));hdr();right.append(diffView(tb!==null?getP(R.bd,tb):undefined,tc!==null?getP(R.cd,tc):undefined))}}
   p.append(el('div',{class:'cols'},left,right))}
  function renderReconcile(){const p=$('#p-reconcile');p.replaceChildren();if(!R){p.append(el('p',{class:'mu'},'Compare two schemas first.'));return}
   const B=(l,f,v)=>el('button',{onclick:()=>bulk(f,v)},l);

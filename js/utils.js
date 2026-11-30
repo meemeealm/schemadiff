@@ -13,3 +13,7 @@ const nav=(r,keys,create)=>{let o=r;for(const k of keys){if(o===null||typeof o!=
 const MIN=['minimum','exclusiveMinimum','minLength','minItems','minProperties','minContains'],MAX=['maximum','exclusiveMaximum','maxLength','maxItems','maxProperties','maxContains'];
 const META=new Set(['description','title','default','examples','example','$comment','deprecated','readOnly','writeOnly','$schema','$id']);
 const dice=(a,b)=>{const g=s=>{const r=new Map;for(let i=0;i<s.length-1;i++){const t=s.slice(i,i+2);r.set(t,(r.get(t)||0)+1)}return r};const x=g(a),y=g(b);let o=0,n=0;x.forEach((v,k)=>{n+=v;if(y.has(k))o+=Math.min(v,y.get(k))});y.forEach(v=>n+=v);return n?2*o/n:0};
+/* Resolve a local $ref ("#/..." JSON Pointer) to a pointer in doc; follows alias chains; null if external/unresolved */
+const refPtr=(doc,ref,depth=0)=>{if(typeof ref!=='string'||ref[0]!=='#'||depth>20)return null;let t;try{t=decodeURIComponent(ref.slice(1))}catch(e){t=ref.slice(1)}
+ if(t!==''&&t[0]!=='/')return null;const v=getP(doc,t);if(v===undefined)return null;
+ if(isObj(v)&&typeof v.$ref==='string'&&Object.keys(v).length===1){const n=refPtr(doc,v.$ref,depth+1);return n===null?t:n}return t};

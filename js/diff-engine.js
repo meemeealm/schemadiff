@@ -16,3 +16,14 @@ const DiffEngine={diff(A,B){const ch=[],shChanged=new Set();let shared=0;
  for(const r of rm)for(const a of ad)if(r.parent===a.parent&&!a.rename&&!r.rename&&r.types.length&&eq([...r.types].sort(),[...a.types].sort())&&dice(r.name.toLowerCase(),a.name.toLowerCase())>=.5){r.rename=a.name;a.rename=r.name}
  ch.forEach((c,i)=>c.id='c'+(i+1));
  return{changes:ch,unchanged:shared-shChanged.size}}};
+
+/* Maps each $ref usage node -> changes made inside the definition(s) it points to (baseline and/or candidate target, transitively) */
+DiffEngine.refImpact=(A,B,bd,cd,changes)=>{const out=new Map();
+ const refs=(M,doc)=>{const r=new Map();M.forEach(n=>{if(typeof n.kw.$ref==='string'){const t=refPtr(doc,n.kw.$ref);if(t!==null)r.set(n.ptr,t)}});return r};
+ const ra=refs(A,bd),rb=refs(B,cd),inSub=(c,t)=>c.node===t||c.node.startsWith(t+'/');
+ for(const u of new Set([...ra.keys(),...rb.keys()])){const seen=new Set(),found=new Set(),queue=[ra.get(u),rb.get(u)].filter(t=>t!==undefined);
+  while(queue.length){const t=queue.pop();if(seen.has(t))continue;seen.add(t);
+   changes.forEach(c=>{if(inSub(c,t)&&c.node!==u&&!c.node.startsWith(u+'/'))found.add(c)});
+   for(const m of[ra,rb])m.forEach((t2,p)=>{if(p===t||p.startsWith(t+'/'))queue.push(t2)})}
+  if(found.size)out.set(u,[...found].sort((a,b)=>a.path<b.path?-1:1))}
+ return out};
