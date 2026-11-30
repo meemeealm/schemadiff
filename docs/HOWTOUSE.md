@@ -87,5 +87,4 @@ Download is disabled while there are conflicts or the result is not a valid sche
 ## Limitations
 
 - `oneOf`, `anyOf`, `allOf`, `$ref`, tuple-style `items`, and keywords like `if/then/else` or `patternProperties` are compared as whole values, flagged as warnings, and preserved. They are not analyzed in depth.
-- External `$ref` targets cannot be resolved offline.
 - Entries in `required` that name properties not declared under `properties` are not compared (the baseline values are kept).

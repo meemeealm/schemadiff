@@ -33,7 +33,7 @@ Applying **Backward** mode to the example above:
 
 Severity depends on the mode. For example, adding an enum value is safe in Backward mode but breaking in Forward mode, because new data may contain a value that older consumers reject.
 
-Changes that cannot be analyzed automatically (such as `oneOf`, `anyOf`, `$ref`, or a changed `pattern`) are shown as warnings and need manual review.
+Changes that cannot be analyzed automatically (such as `oneOf`, `anyOf`, or a changed `pattern`) are shown as warnings and need manual review.
 
 ### The final schema
 
@@ -50,6 +50,8 @@ If you accept `country` and `age`, and reject the `customer_id` type change and 
 - `country`: optional string (taken from the candidate)
 - `age`: number (taken from the candidate)
 
-Accepting everything produces the candidate, and rejecting everything produces the baseline.
+Accepting everything produces the candidate, and rejecting everything produces the baseline.  
+
+Local $refs are resolved and definition changes are shown at every usage site. External and anchor-style $refs are compared as plain strings.
 
 The exported file is always a complete, valid JSON Schema, never only a list of differences. Metadata, `$ref`, definitions, and keywords SchemaGuard does not analyze are preserved from the baseline unless you accepted a change to them. Your original files are never modified.

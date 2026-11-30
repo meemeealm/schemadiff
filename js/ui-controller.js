@@ -3,7 +3,7 @@
 const UIController=(()=>{
  const $=s=>document.querySelector(s);
  const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a)){if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v)}for(const c of k.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(String(c)));return e};
- const DEF={bt:'',ct:'',bn:'',cn:'',bs:0,cs:0,dec:{},mode:'backward',filter:'all',q:'',tab:'compare',theme:'light',fname:'schema_finalized.json',uni:false};
+ const DEF={bt:'',ct:'',bn:'',cn:'',bs:0,cs:0,dec:{},mode:'backward',filter:'all',q:'',tab:'compare',theme:'light',fname:'schema_finalized.json',uni:false,sd:'',sdMulti:true};
  let S={...DEF},R=null,sel=null,msg='';const collapsed=new Set(),K={b:['bt','bn','bs'],c:['ct','cn','cs']};
  const persist=()=>{const{...x}=S;if(!StorageManager.save(x))status('⚠ Autosave failed (browser storage full or blocked)')};
  const status=m=>{msg=m;$('#status').textContent=m};
@@ -92,10 +92,38 @@ const UIController=(()=>{
   cf.forEach(k=>p.append(el('div',{class:'er'},'Conflict: '+k.msg+' Resolve in Reconcile tab.')));rr.errors.forEach(e=>p.append(el('div',{class:'er'},'Apply error: '+e)));errs.forEach(i=>p.append(el('div',{class:'er'},i.m+' '+i.p)));
   iss.filter(i=>i.l!=='error').slice(0,5).forEach(i=>p.append(el('div',{class:'wn'},'⚠ '+i.m)));
   p.append(el('div',{class:'box'},jt(rr.schema)))}
+ function parseRecords(t){if(!t.trim())return{err:'Paste one or more JSON records, or click "Generate example records".'};
+  try{const v=JSON.parse(t);return{recs:S.sdMulti&&Array.isArray(v)?v:[v]}}catch(e){const ls=t.split('\n').filter(l=>l.trim());
+   if(ls.length>1)try{return{recs:ls.map(l=>JSON.parse(l))}}catch(e2){}return{err:'Invalid JSON: '+e.message}}}
+ const td=(...k)=>el('td',{style:'border:1px solid var(--bd);padding:3px 6px;vertical-align:top'},...k);
+ const cell=r=>r.valid?el('span',{class:'ok'},'✔ valid'):el('details',{},el('summary',{class:'er'},`✖ ${r.total} error${r.total>1?'s':''}`),...r.errors.map(e=>el('div',{class:'mono'},(e.p||'(root)')+': '+e.m)));
+ function runSample(box){box.replaceChildren();const pr=parseRecords(S.sd);if(pr.err){box.append(el('p',{class:S.sd.trim()?'er':'mu'},pr.err));return}
+  const recs=pr.recs.slice(0,1000),fin=ReconciliationEngine.reconcile(R.bd,R.changes,S.dec),cf=ReconciliationEngine.conflicts(R.changes,S.dec);
+  const sch=[['Baseline',R.bd],['Candidate',R.cd],['Final',fin.schema]],res=recs.map(r=>sch.map(([,s])=>DataValidator.validate(r,s))),n=recs.length,cnt=i=>res.filter(x=>x[i].valid).length;
+  const reg=res.filter(x=>x[0].valid&&!x[1].valid).length,fw=res.filter(x=>!x[0].valid&&x[1].valid).length,rf=res.filter(x=>x[0].valid&&!x[2].valid).length;
+  box.append(el('div',{class:'kpis',style:'grid-template-columns:repeat(3,1fr)'},...sch.map(([l],i)=>el('div',{class:'kpi'},el('b',{class:cnt(i)===n?'ok':'er'},`${cnt(i)}/${n}`),el('small',{},'valid under '+l)))));
+  box.append(el('p',{class:reg?'er':'ok'},reg?`${reg} record(s) valid under the baseline are rejected by the candidate: backward break confirmed by data.`:'No baseline-valid record is rejected by the candidate in this sample (no backward break found).'));
+  if(fw)box.append(el('p',{class:'wn'},`${fw} record(s) valid under the candidate are rejected by the baseline: forward incompatibility in this sample.`));
+  box.append(el('p',{class:rf?'wn':'ok'},rf?`${rf} baseline-valid record(s) are rejected by the Final schema.`:'Every baseline-valid record is still accepted by the Final schema.'));
+  if(cf.length)box.append(el('p',{class:'er'},'Final schema has unresolved conflicts; its results may be unreliable.'));
+  const notes=new Set(res.flat().flatMap(r=>r.notes));if(notes.size)box.append(el('p',{class:'wn'},'⚠ Not fully checked: '+[...notes].join('; ')));
+  if(pr.recs.length>1000)box.append(el('p',{class:'mu'},'Only the first 1000 records were validated.'));
+  const tb=el('table',{style:'border-collapse:collapse;width:100%'},el('tr',{},td('#'),td('Record'),...sch.map(([l])=>td(el('b',{},l)))));
+  res.slice(0,200).forEach((x,i)=>{const s=JSON.stringify(recs[i]);tb.append(el('tr',{},td(i+1),td(el('code',{},s.length>70?s.slice(0,70)+'…':s)),...x.map(r=>td(cell(r)))))});
+  box.append(el('div',{class:'box'},tb));if(res.length>200)box.append(el('p',{class:'mu'},'Showing the first 200 records.'))}
+ let sdt;
+ function renderSample(){const p=$('#p-sample');p.replaceChildren();if(!R){p.append(el('p',{class:'mu'},'Compare two schemas first.'));return}
+  const ta=el('textarea',{spellcheck:'false',placeholder:'Paste a JSON record, an array of records, or one record per line…',oninput:e=>{S.sd=e.target.value;clearTimeout(sdt);sdt=setTimeout(persist,400)}});ta.value=S.sd;
+  const cb=el('input',{type:'checkbox',onchange:e=>{S.sdMulti=e.target.checked;persist()}});cb.checked=S.sdMulti;const box=el('div');
+  p.append(el('p',{class:'mu'},'Test real records against the baseline, the candidate, and the Final schema (using your current Reconcile decisions).'),
+   el('div',{class:'bar'},el('button',{class:'on',onclick:()=>runSample(box)},'Validate'),
+    el('button',{onclick:()=>{S.sd=JSON.stringify([DataValidator.sample(R.bd),DataValidator.sample(R.cd)],null,2);persist();renderSample()}},'Generate example records'),
+    el('button',{onclick:()=>{S.sd='';persist();renderSample()}},'Clear'),el('label',{},cb,' Top-level array = multiple records')),ta,box);
+  if(S.sd.trim())runSample(box)}
  function render(){document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.t===S.tab?'on':'');
-  for(const t of['compare','reconcile','final'])$('#p-'+t).hidden=t!==S.tab;
+  for(const t of['compare','reconcile','final','sample'])$('#p-'+t).hidden=t!==S.tab;
   if(R){const s=stats();status(`${s.t} changes · ${s.b} breaking · ${s.w} warnings · ${Object.keys(S.dec).length}/${s.t} decided`)}else if(!msg.startsWith('Fix')&&!msg.startsWith('⚠'))status('No comparison yet');
-  if(S.tab==='compare')renderResults();else if(S.tab==='reconcile')renderReconcile();else renderFinal()}
+  if(S.tab==='compare')renderResults();else if(S.tab==='reconcile')renderReconcile();else if(S.tab==='sample')renderSample();else renderFinal()}
  const panel=(s,t,sub)=>`<div class="panel" id="${s}-panel"><div class="bar"><b>${t}</b><small>${sub}</small><span class="sp"></span><button data-browse="${s}">Browse…</button><input type="file" accept=".json,application/json" hidden id="${s}-file"><button data-clear="${s}">Clear</button></div><div class="bar"><small id="${s}-meta"></small><span id="${s}-stat" class="pill"></span></div><textarea id="${s}-ta" spellcheck="false" placeholder="Drop a .json file here, or paste a JSON Schema…"></textarea><div id="${s}-iss"></div></div>`;
  function init(){const sv=StorageManager.load();if(sv)S={...DEF,...sv};document.documentElement.dataset.theme=S.theme;
   $('#panels').innerHTML=panel('b','Baseline Schema','BASELINE / PRODUCTION / V1')+panel('c','Candidate Schema','CANDIDATE / STAGING / V2');
