@@ -1,6 +1,6 @@
-# SchemaGuard: How to Use
+# SchemaDiff: How to Use
 
-SchemaGuard compares two JSON Schema files, lets you decide change by change what to keep, and exports a finalized schema. It compares schema definitions (types, required fields, enums, constraints).
+SchemaDiff compares two JSON Schema files, lets you decide change by change what to keep, and exports a finalized schema. It compares schema definitions (types, required fields, enums, constraints).
 
 ## 1. Load your schemas (Compare tab)
 

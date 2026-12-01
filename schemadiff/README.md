@@ -1,6 +1,6 @@
-# SchemaGuard
+# SchemaDiff
 
-Visual JSON Schema diff & reconciliation studio. Compare two JSON Schemas, accept or reject each change, and export a finalized schema. Vanilla JS, no dependencies, works offline; all data stays in your browser.
+Visual JSON Schema diff & reconciliation web tool. Compare two JSON Schemas, accept or reject each change, and export a finalized schema. Vanilla JS, no dependencies, works offline; all data stays in your browser.
 
 ## Run
 

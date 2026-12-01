@@ -2,7 +2,7 @@
 
 ### Comparing two schemas
 
-SchemaGuard takes two versions of the same JSON Schema, a baseline (v1) and a candidate (v2), and lists every structural difference between them. Each difference becomes its own change that you can accept or reject.
+SchemaDiff takes two versions of the same JSON Schema, a baseline (v1) and a candidate (v2), and lists every structural difference between them. Each difference becomes its own change that you can accept or reject.
 
 Example:
 
@@ -39,7 +39,7 @@ Changes that cannot be analyzed automatically (such as `oneOf`, `anyOf`, or a ch
 
 The final schema is the baseline with your accepted changes applied:
 
-1. SchemaGuard copies the baseline.
+1. SchemaDiff copies the baseline.
 2. It applies only the changes you accepted.
 3. Rejected and undecided changes are skipped, so the baseline version is kept.
 
@@ -54,4 +54,4 @@ Accepting everything produces the candidate, and rejecting everything produces t
 
 Local $refs are resolved and definition changes are shown at every usage site. External and anchor-style $refs are compared as plain strings.
 
-The exported file is always a complete, valid JSON Schema, never only a list of differences. Metadata, `$ref`, definitions, and keywords SchemaGuard does not analyze are preserved from the baseline unless you accepted a change to them. Your original files are never modified.
+The exported file is always a complete, valid JSON Schema, never only a list of differences. Metadata, `$ref`, definitions, and keywords SchemaDiff does not analyze are preserved from the baseline unless you accepted a change to them. Your original files are never modified.
